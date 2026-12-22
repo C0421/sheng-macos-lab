@@ -145,7 +145,6 @@ jobs:
             UniXNU/out/feeds
             NativeMetal/target
             ${{ steps.refs.outputs.work_dir }}/tree/build/native-metal
-            ${{ steps.refs.outputs.work_dir }}/runtime/data.dbr
             device/drivers/Ath12kWifi/deps
             device/.cache/firmware
 
@@ -297,7 +296,6 @@ jobs:
             UniXNU/out/feeds
             NativeMetal/target
             ${{ steps.refs.outputs.work_dir }}/tree/build/native-metal
-            ${{ steps.refs.outputs.work_dir }}/runtime/data.dbr
             device/drivers/Ath12kWifi/deps
             device/.cache/firmware
 
