@@ -159,7 +159,7 @@ struct Keyboard {
     uint32_t hallSeen, capsSeen, backlightSeen, micLedSeen, blankSeen;
     kb_link link;                 // whether the cover is on and whether its link is up (KeyboardLink.h)
     bool inputEnabled, lid, tablet, caps, hallPending;
-    bool backlightIdleOff, lastBlanked, detachPending;
+    bool backlightIdleOff, lastBlanked, detachPending, reloadPending;
     uint8_t cyclePhase;           // 0 normal, 1 fallback VBUS off (350 ms), 2 fallback VBUS on (450 ms)
     uint32_t authSinceEpoch, coverCycles;
     uint64_t hallDue, hallPoll;   // milliseconds
@@ -603,7 +603,8 @@ void detachCover() {
 }
 
 // Fallback power cycle when the cover keeps requesting authentication without reaching Done (before its 7-request lockout).
-void startCoverCycle(uint64_t now) {
+// Kept for reference: the hard reload path above replaced its use.
+__attribute__((unused)) void startCoverCycle(uint64_t now) {
     Keyboard *kb = gKb;
     if (!kb->link.attached || kb->cyclePhase != 0) return;
     kb->cyclePhase = 1;
@@ -945,7 +946,7 @@ bool handleFrame() {
                 kb->authSinceEpoch = 0;
             } else if (kb->link.attached && kb->cyclePhase == 0 && kb->auth.stage != Wn8030AuthDone) {
                 ++kb->authSinceEpoch;
-                if (kb->authSinceEpoch >= 4u) startCoverCycle(nowMs());
+                if (kb->authSinceEpoch >= 4u) kb->reloadPending = true;
             }
         }
         break;
@@ -1119,6 +1120,10 @@ void serve() {
             if (kb->hid && kb->link.attached) sheng_keyboard_cover_enable(kb->hid, kb->inputEnabled);
         }
         kb->service.step(io);
+        if (kb->reloadPending && kb->link.attached && kb->cyclePhase == 0) {
+            kb->reloadPending = false;
+            io.recover();
+        }
         const uint32_t timeouts = kb->auth.timeouts, roundGen = kb->auth.gen;
         const uint8_t roundStage = kb->auth.stage;
         wn8030_auth_tick(&kb->auth, static_cast<uint32_t>(nowMs()));   // the hall poll wakes this loop at least once a second
